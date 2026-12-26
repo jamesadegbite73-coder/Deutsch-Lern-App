@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseBrowserClient } from './supabaseClient';
 
 export interface SprechenPrompt {
   id: number | string;
@@ -646,12 +646,11 @@ export default function SprechenSection({ selectedLevel }: SprechenSectionProps)
   const [completedIds, setCompletedIds] = useState<Record<string, boolean>>({});
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  const supabase = useMemo(() => {
-    if (!supabaseUrl || !supabaseKey) return null;
-    return createClient(supabaseUrl, supabaseKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  }, []);
+ const supabase = useMemo(() => {
+  if (!supabaseUrl || !supabaseKey) return null;
+  return getSupabaseBrowserClient();
+}, []);
+
 
   useEffect(() => {
     let active = true;

@@ -1,16 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseBrowserClient } from './supabaseClient';
 import HoerenSection, { type HoerenItem } from './HoerenSection';
 import SprechenSection from './SprechenSection';
 import SchreibenSection from './SchreibenSection';
 import QuizSection, { QuizQuestionInput } from './QuizSection';
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!
-);
+
+const supabase = getSupabaseBrowserClient();
+ 
 
 type Lesson = {
   id: number;
@@ -211,7 +209,9 @@ export default function DeutschApp({
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [learnedWordIds, setLearnedWordIds] = useState<number[]>([]);
-  const [quizScores, setQuizScores] = useState<{ quiz: string; score: number; total: number; date: string }[]>([]);
+  const [quizScores, setQuizScores] = useState<
+    { quiz: string; score: number; total: number; date: string }[]
+  >([]);
 
   const isAdmin = userEmail === 'jamesadegbite73@gmail.com';
   const isLoggedIn = Boolean(userId);
@@ -241,29 +241,34 @@ export default function DeutschApp({
 
       if (active && progress) {
         setLearnedWordIds(progress.learned_word_ids ?? []);
-        setQuizScores(Array.isArray(progress.quiz_scores) ? progress.quiz_scores : []);
+        setQuizScores(
+          Array.isArray(progress.quiz_scores) ? progress.quiz_scores : []
+        );
       }
     }
 
     loadSessionAndProgress();
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUser = session?.user ?? null;
-      setUserId(nextUser?.id ?? null);
-      setUserEmail(nextUser?.email ?? null);
-      if (!nextUser) {
-        setLearnedWordIds([]);
-        setQuizScores([]);
-      } else {
-        loadSessionAndProgress();
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        const nextUser = session?.user ?? null;
+        setUserId(nextUser?.id ?? null);
+        setUserEmail(nextUser?.email ?? null);
+        if (!nextUser) {
+          setLearnedWordIds([]);
+          setQuizScores([]);
+        } else {
+          loadSessionAndProgress();
+        }
       }
-    });
+    );
 
     return () => {
       active = false;
       listener.subscription.unsubscribe();
     };
   }, []);
+
   const [lesenQuestions, setLesenQuestions] =
     useState<LesenQuestion[]>(FALLBACK_LESEN);
   const [dbHoerenItems, setDbHoerenItems] = useState<HoerenItem[]>([]);
@@ -401,13 +406,13 @@ export default function DeutschApp({
         }
       });
 
-   supabase
-  .from('hoeren_questions')
-  .select('*')
-  .order('id', { ascending: true })
-  .range(0, 999)
-  .then(({ data, error }) => {
-    if (!error && data && data.length > 0) {
+    supabase
+      .from('hoeren_questions')
+      .select('*')
+      .order('id', { ascending: true })
+      .range(0, 999)
+      .then(({ data, error }) => {
+        if (!error && data && data.length > 0) {
           const mapped: HoerenItem[] = data.map((row: any) => ({
             id: `db-${row.id}`,
             level: row.cefr_level,
@@ -486,6 +491,12 @@ export default function DeutschApp({
     (item) =>
       selectedLevel === 'ALL' ||
       String(item.cefr_level).toUpperCase() === selectedLevel
+  );
+
+  const filteredHoerenItems = dbHoerenItems.filter(
+    (item) =>
+      selectedLevel === 'ALL' ||
+      String(item.level || '').toUpperCase() === selectedLevel
   );
 
   const visibleGrammarNotes = GRAMMAR_NOTES.filter((n) => {
@@ -773,8 +784,7 @@ export default function DeutschApp({
   return (
     <main className="min-h-screen bg-slate-50 p-6 sm:p-10 text-slate-900">
       <div className="mx-auto max-w-5xl">
-        <div className="mb-4">
-</div>
+        <div className="mb-4" />
         {/* Header */}
         <header className="mb-8 border-b border-slate-200 pb-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -917,130 +927,157 @@ export default function DeutschApp({
               >
                 Synonym Quiz ({allSynonymWords.length})
               </button>
-             {isAdmin && ( 
-              <button
-                onClick={() => setMode('add')}
-                className={`rounded-lg px-3 py-2 transition ${
-                  mode === 'add'
-                    ? 'bg-white text-emerald-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                + Add Word
-              </button>
-      )}
+              {isAdmin && (
+                <button
+                  onClick={() => setMode('add')}
+                  className={`rounded-lg px-3 py-2 transition ${
+                    mode === 'add'
+                      ? 'bg-white text-emerald-700 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  + Add Word
+                </button>
+              )}
             </div>
           </div>
-{!isLoggedIn ? (
-  <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-    <h2 className="text-xl font-bold text-slate-900">
-      Mitgliederbereich – Bitte anmelden
-    </h2>
-    <p className="mt-2 text-sm text-slate-600">
-      Melde dich oben mit deinem Konto an oder erstelle ein neues Konto, um Vokabeln, Grammatik und Tests zu nutzen.
-    </p>
-  </div>
-) : (
-  <>
-          {/* Filters & Search Bar */}
-          {mode !== 'add' && mode !== 'grammarNotes' && (
-            <div className="mt-6 space-y-3">
-              {mode !== 'synonyms' && mode !== 'synonymQuiz' && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      Level:
-                    </span>
-                    {['ALL', 'A1', 'A2', 'B1'].map((lvl) => (
-                      <button
-                        key={lvl}
-                        onClick={() => {
-                          setSelectedLevel(lvl);
-                          setSelectedLessonId('ALL');
-                          setSelectedGrammarTopic('ALL');
-                        }}
-                        className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                          selectedLevel === lvl
-                            ? 'bg-slate-900 text-white'
-                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {lvl === 'ALL' ? 'All (A1–B1)' : `CEFR ${lvl}`}
-                      </button>
-                    ))}
-                  </div>
+
+          {!isLoggedIn ? (
+            <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+              <h2 className="text-xl font-bold text-slate-900">
+                Mitgliederbereich – Bitte anmelden
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                Melde dich oben mit deinem Konto an oder erstelle ein neues Konto,
+                um Vokabeln, Grammatik und Tests zu nutzen.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Filters & Search Bar */}
+              {mode !== 'add' && mode !== 'grammarNotes' && (
+                <div className="mt-6 space-y-3">
+                  {mode !== 'synonyms' && mode !== 'synonymQuiz' && (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                          Level:
+                        </span>
+                        {['ALL', 'A1', 'A2', 'B1'].map((lvl) => (
+                          <button
+                            key={lvl}
+                            onClick={() => {
+                              setSelectedLevel(lvl);
+                              setSelectedLessonId('ALL');
+                              setSelectedGrammarTopic('ALL');
+                            }}
+                            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                              selectedLevel === lvl
+                                ? 'bg-slate-900 text-white'
+                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {lvl === 'ALL' ? 'All (A1–B1)' : `CEFR ${lvl}`}
+                          </button>
+                        ))}
+                      </div>
+
+                      {mode === 'flashcards' && (
+                        <select
+                          value={selectedWordType}
+                          onChange={(e) => setSelectedWordType(e.target.value)}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                        >
+                          <option value="ALL">All Types (Vocab + Verbs)</option>
+                          <option value="reflexive">Reflexive Verbs (sich)</option>
+                          <option value="preposition">
+                            Verbs + Prepositions
+                          </option>
+                          <option value="vocabulary">Standard Vocabulary</option>
+                        </select>
+                      )}
+
+                      {mode === 'grammarQuiz' && (
+                        <select
+                          value={selectedGrammarTopic}
+                          onChange={(e) =>
+                            setSelectedGrammarTopic(e.target.value)
+                          }
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                        >
+                          <option value="ALL">All Grammar Topics</option>
+                          {grammarTopics.map((topic) => (
+                            <option key={topic} value={topic}>
+                              {topic}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
 
                   {mode === 'flashcards' && (
-                    <select
-                      value={selectedWordType}
-                      onChange={(e) => setSelectedWordType(e.target.value)}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
-                    >
-                      <option value="ALL">All Types (Vocab + Verbs)</option>
-                      <option value="reflexive">Reflexive Verbs (sich)</option>
-                      <option value="preposition">Verbs + Prepositions</option>
-                      <option value="vocabulary">Standard Vocabulary</option>
-                    </select>
-                  )}
-
-                  {mode === 'grammarQuiz' && (
-                    <select
-                      value={selectedGrammarTopic}
-                      onChange={(e) => setSelectedGrammarTopic(e.target.value)}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
-                    >
-                      <option value="ALL">All Grammar Topics</option>
-                      {grammarTopics.map((topic) => (
-                        <option key={topic} value={topic}>
-                          {topic}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <select
+                        value={selectedLessonId}
+                        onChange={(e) => setSelectedLessonId(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                      >
+                        <option value="ALL">
+                          All Lessons ({visibleLessons.length})
                         </option>
-                      ))}
-                    </select>
+                        {visibleLessons.map((lesson) => (
+                          <option key={lesson.id} value={String(lesson.id)}>
+                            [{lesson.cefr_level}] {lesson.title}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search German word, meaning, preposition..."
+                        className="flex-1 min-w-[200px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setShowAllDetails((prev) => !prev)}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        {showAllDetails
+                          ? 'Hide Meanings'
+                          : 'Show All Meanings'}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
-
-              {mode === 'flashcards' && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <select
-                    value={selectedLessonId}
-                    onChange={(e) => setSelectedLessonId(e.target.value)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
-                  >
-                    <option value="ALL">
-                      All Lessons ({visibleLessons.length})
-                    </option>
-                    {visibleLessons.map((lesson) => (
-                      <option key={lesson.id} value={String(lesson.id)}>
-                        [{lesson.cefr_level}] {lesson.title}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search German word, meaning, preposition..."
-                    className="flex-1 min-w-[200px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowAllDetails((prev) => !prev)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    {showAllDetails ? 'Hide Meanings' : 'Show All Meanings'}
-                  </button>
-                </div>
-              )}
-            </div>
+            </>
           )}
-  </>
-  )}
         </header>
+
+        {/* MODE: HÖREN */}
+        
+        {isLoggedIn && mode === 'hoeren' && (
+          <HoerenSection
+            selectedLevel={selectedLevel}
+            extraItems={filteredHoerenItems}
+          />
+        )}
+
+        {/* MODE: SPRECHEN */}
+        {isLoggedIn && mode === 'sprechen' && (
+          <SprechenSection selectedLevel={selectedLevel} />
+        )}
+
+        {/* MODE: SCHREIBEN */}
+        {isLoggedIn && mode === 'schreiben' && (
+          <SchreibenSection selectedLevel={selectedLevel} />
+        )}
         {/* MODE: A1 & A2 GRAMMAR NOTES */}
-        {mode === 'grammarNotes' && (
+        {isLoggedIn && mode === 'grammarNotes' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               {(['ALL', 'A1', 'A2'] as const).map((lvl) => (
@@ -1099,7 +1136,7 @@ export default function DeutschApp({
           </div>
         )}
 
-        {mode === 'flashcards' && (
+        {isLoggedIn && mode === 'flashcards' && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredCoreWords.map((w) => {
               const isFlipped = showAllDetails || Boolean(flippedIds[w.id]);
@@ -1170,7 +1207,7 @@ export default function DeutschApp({
           </div>
         )}
 
-        {mode === 'synonyms' && (
+        {isLoggedIn && mode === 'synonyms' && (
           <div className="space-y-4">
             <input
               type="text"
@@ -1211,41 +1248,42 @@ export default function DeutschApp({
           </div>
         )}
 
-        {mode === 'lesen' && lesenError && (
+        {isLoggedIn && mode === 'lesen' && lesenError && (
           <p className="mb-2 text-xs text-amber-700">
             Using fallback passage ({lesenError})
           </p>
         )}
-        {mode === 'grammarQuiz' && grammarError && (
+        {isLoggedIn && mode === 'grammarQuiz' && grammarError && (
           <p className="mb-2 text-xs text-rose-600">{grammarError}</p>
         )}
 
-        {(mode === 'lesen' ||
-          mode === 'meaningQuiz' ||
-          mode === 'grammarQuiz' ||
-          mode === 'articleQuiz' ||
-          mode === 'synonymQuiz') && (
-          <QuizSection
-            title={
-              mode === 'lesen'
-                ? 'Lesen Comprehension'
-                : mode === 'meaningQuiz'
-                  ? 'Meaning Quiz'
-                  : mode === 'grammarQuiz'
-                    ? 'Grammar Test'
-                    : mode === 'articleQuiz'
-                      ? 'Article Quiz'
-                      : 'Synonym Quiz'
-            }
-            defaultLimit={mode === 'meaningQuiz' ? 50 : 15}
-            questions={activeQuizQuestions}
-            onSpeak={(txt) => speakGerman(txt)}
-            onExit={() => setMode('flashcards')}
-          />
-        )}
+        {isLoggedIn &&
+          (mode === 'lesen' ||
+            mode === 'meaningQuiz' ||
+            mode === 'grammarQuiz' ||
+            mode === 'articleQuiz' ||
+            mode === 'synonymQuiz') && (
+            <QuizSection
+              title={
+                mode === 'lesen'
+                  ? 'Lesen Comprehension'
+                  : mode === 'meaningQuiz'
+                    ? 'Meaning Quiz'
+                    : mode === 'grammarQuiz'
+                      ? 'Grammar Test'
+                      : mode === 'articleQuiz'
+                        ? 'Article Quiz'
+                        : 'Synonym Quiz'
+              }
+              defaultLimit={mode === 'meaningQuiz' ? 50 : 15}
+              questions={activeQuizQuestions}
+              onSpeak={(txt) => speakGerman(txt)}
+              onExit={() => setMode('flashcards')}
+            />
+          )}
 
         {/* MODE 7: TEACHER FORM TO ADD NEW VOCABULARY OR SYNONYMS */}
-        {isAdmin && mode === 'add' && (
+        {isLoggedIn && isAdmin && mode === 'add' && (
           <form
             onSubmit={handleAddWord}
             className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
@@ -1382,7 +1420,7 @@ export default function DeutschApp({
               {saving ? 'Saving...' : 'Save Word'}
             </button>
           </form>
-     )}
+        )}
       </div>
     </main>
   );

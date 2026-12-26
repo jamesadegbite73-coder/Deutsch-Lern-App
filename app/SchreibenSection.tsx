@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseBrowserClient } from './supabaseClient';
 
 export interface SchreibenQuestion {
   id: number | string;
@@ -951,12 +951,10 @@ export default function SchreibenSection({
   const [showModel, setShowModel] = useState(false);
   const [submittedIds, setSubmittedIds] = useState<Record<string, boolean>>({});
 
-  const supabase = useMemo(() => {
-    if (!supabaseUrl || !supabaseKey) return null;
-    return createClient(supabaseUrl, supabaseKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  }, []);
+ const supabase = useMemo(() => {
+  if (!supabaseUrl || !supabaseKey) return null;
+  return getSupabaseBrowserClient();
+}, []);
 
   useEffect(() => {
     let active = true;

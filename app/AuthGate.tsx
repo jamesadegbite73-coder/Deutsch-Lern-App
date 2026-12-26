@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { createClient, User } from '@supabase/supabase-js';
+import type { User } from '@supabase/supabase-js';
+import { getSupabaseBrowserClient } from './supabaseClient';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey =
@@ -10,7 +11,7 @@ const supabaseKey =
   '';
 
 const supabase =
-  supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+  supabaseUrl && supabaseKey ? getSupabaseBrowserClient() : null;
 
 interface AuthGateProps {
   children: React.ReactNode;
