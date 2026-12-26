@@ -2,14 +2,6 @@ import { createClient } from '@supabase/supabase-js';
 import { Suspense } from 'react';
 import AuthGate from './AuthGate';
 import DeutschApp from './DeutschApp';
-<<<<<<< HEAD
-export const instant = false;
-export default async function HomePage() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  );
-=======
 
 const FALLBACK_LESSONS = [
   {
@@ -31,7 +23,6 @@ const FALLBACK_LESSONS = [
     topic: 'Work & society',
   },
 ];
->>>>>>> dc3a0f9 (Integrate 42 Supabase hoeren_questions with static items)
 
 const FALLBACK_WORDS = [
   {
@@ -155,8 +146,6 @@ async function DeutschAppLoader() {
     />
   );
 }
-<<<<<<< HEAD
-=======
 
 export default function HomePage() {
   return (
@@ -169,4 +158,3 @@ export default function HomePage() {
     </AuthGate>
   );
 }
->>>>>>> dc3a0f9 (Integrate 42 Supabase hoeren_questions with static items)
